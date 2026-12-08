@@ -27,7 +27,8 @@ uv run python scripts/export_model.py
 
 Or manually:
 ```bash
-optimum-cli export onnx --model BAAI/bge-m3 --dtype float32 models/bge-m3-fp32
+# The exporter needs an older transformers with open CVEs; only export models you trust.
+uvx --python 3.14 --torch-backend cpu --from 'optimum-onnx[onnxruntime]==0.1.0' optimum-cli export onnx --model BAAI/bge-m3 --dtype fp32 models/bge-m3-fp32
 ```
 
 This produces the required files under `models/bge-m3-fp32/`:
