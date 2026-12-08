@@ -7,7 +7,7 @@ from pathlib import Path
 
 import numpy as np
 import onnxruntime as ort
-from transformers import AutoTokenizer
+from transformers import PreTrainedTokenizerFast
 
 from machine_metadata import collect_machine_metadata, flatten_machine_metadata
 from validation import (
@@ -89,6 +89,12 @@ def make_inputs(session: ort.InferenceSession, encoded) -> dict[str, np.ndarray]
     return inputs
 
 
+def load_tokenizer(model_dir):
+    # transformers 5 AutoTokenizer rebuilds the XLM-R pipeline and drops trailing
+    # whitespace tokens; this loads tokenizer.json as saved.
+    return PreTrainedTokenizerFast.from_pretrained(str(model_dir))
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--model-dir", default="models/bge-m3-fp32")
@@ -121,7 +127,7 @@ def main() -> None:
     out_path = Path(args.out)
     out_path.parent.mkdir(parents=True, exist_ok=True)
 
-    tokenizer = AutoTokenizer.from_pretrained(str(model_dir))
+    tokenizer = load_tokenizer(model_dir)
 
     session_options = ort.SessionOptions()
     session_options.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
