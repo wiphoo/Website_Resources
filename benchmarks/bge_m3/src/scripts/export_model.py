@@ -1,6 +1,5 @@
 import argparse
 import shlex
-import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -55,12 +54,13 @@ def export_model(
     # subprocess.run uses shell=False (list form) so shell injection is impossible.
     # shlex.quote on model_name breaks optimum-cli (treats quoted '/' as literal chars),
     # so we rely on validation + shell=False for safety instead.
-    exe = shutil.which("optimum-cli")
-    cmd = (
-        [exe, "export", "onnx", "--model", model_name, "--task", "feature-extraction", "--dtype", dtype, "--optimize", optimize, str(output_dir)]
-        if exe
-        else [sys.executable, "-m", "optimum", "export", "onnx", "--model", model_name, "--task", "feature-extraction", "--dtype", dtype, "--optimize", optimize, str(output_dir)]
-    )
+    # optimum-onnx requires transformers<4.58, which has open CVEs, so it runs in a
+    # throwaway uvx env. Only export models you trust.
+    cmd = [
+        "uvx", "--python", "3.14", "--torch-backend", "cpu", "--from", "optimum-onnx[onnxruntime]==0.1.0", "optimum-cli", "export", "onnx",
+        "--model", model_name, "--task", "feature-extraction", "--dtype", {"float32": "fp32", "float16": "fp16"}.get(dtype, dtype),
+        "--optimize", optimize, str(output_dir),
+    ]
     print(f"Running: {' '.join(shlex.quote(c) for c in cmd)}")
     result = subprocess.run(cmd, capture_output=True, text=True, cwd=str(output_dir.parent))
     if result.returncode != 0:
